@@ -22,6 +22,9 @@ pub struct Kept {
     pub fan_curve: Option<String>,
     /// Redpoint's fan_control=1 option is in place (it works after the next restart).
     pub fan_option: bool,
+    /// Some file in /etc/modprobe.d sets fan_control=1, Redpoint's or another. Without one, fan control ends at
+    /// the next restart.
+    pub fan_option_kept: bool,
 }
 
 pub fn read(root: &Root) -> Kept {
@@ -69,7 +72,19 @@ pub fn read(root: &Root) -> Kept {
         lights,
         fan_curve,
         fan_option: root.exists(FAN_OPTION),
+        fan_option_kept: fan_option_kept(root),
     }
+}
+
+/// The same test the helper makes: an uncommented `options thinkpad_acpi ... fan_control=1` in any .conf file.
+fn fan_option_kept(root: &Root) -> bool {
+    root.list("/etc/modprobe.d").iter().filter(|f| f.ends_with(".conf")).any(|f| {
+        root.read(&format!("/etc/modprobe.d/{f}")).unwrap_or_default().lines().map(str::trim).any(|l| {
+            !l.starts_with('#')
+                && l.split_whitespace().take(2).eq(["options", "thinkpad_acpi"])
+                && l.contains("fan_control=1")
+        })
+    })
 }
 
 #[cfg(test)]

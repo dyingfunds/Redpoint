@@ -100,6 +100,19 @@ pub fn cpu_temps(root: &Path) -> Vec<f64> {
     temps
 }
 
+/// fan_control=1 will still be set after the next restart: Redpoint's own option file, or any other line in
+/// /etc/modprobe.d that sets it. Without one, fan control ends at the next restart.
+pub fn option_kept(root: &Path) -> bool {
+    let Ok(files) = fs::read_dir(root.join("etc/modprobe.d")) else { return false };
+    files.flatten().filter(|e| e.file_name().to_string_lossy().ends_with(".conf")).any(|e| {
+        fs::read_to_string(e.path()).unwrap_or_default().lines().map(str::trim).any(|l| {
+            !l.starts_with('#')
+                && l.split_whitespace().take(2).eq(["options", "thinkpad_acpi"])
+                && l.contains("fan_control=1")
+        })
+    })
+}
+
 /// thinkpad_acpi allows fan commands only when loaded with fan_control=1.
 pub fn control_enabled(root: &Path) -> bool {
     matches!(fs::read_to_string(root.join(FAN_CONTROL)).as_deref().map(str::trim), Ok("Y" | "1"))
@@ -115,8 +128,10 @@ pub fn auto(root: &Path) -> Result<(), String> {
 
 /// The loop redpoint-fan.service runs. Returns when the curve is turned off or temperatures cannot be read.
 pub fn run(root: &Path, curve: &Curve) -> Result<(), String> {
+    // Not an error: the firmware already has the fan. Failing would make systemd restart this over and over.
     if !control_enabled(root) {
-        return Err("Fan control is not allowed: thinkpad_acpi needs fan_control=1.".into());
+        println!("Fan control is off in the driver, so the firmware keeps the fan. Nothing to do.");
+        return Ok(());
     }
     write(root, &format!("watchdog {WATCHDOG_SECS}"))?;
     let mut now = None;
@@ -190,6 +205,29 @@ mod tests {
             assert!(c.steps.iter().all(|(t, l)| *t < HARD_LIMIT && *l <= 7));
             assert_eq!(c.steps.last().unwrap().1, 7, "every curve reaches full level before the hard limit");
         }
+    }
+
+    #[test]
+    fn option_kept_reads_any_modprobe_file() {
+        let dir = std::env::temp_dir().join(format!("redpoint-fan-option-{}", std::process::id()));
+        let conf = dir.join("etc/modprobe.d");
+        fs::create_dir_all(&conf).unwrap();
+        assert!(!option_kept(&dir));
+        fs::write(
+            conf.join("mine.conf"),
+            "# options thinkpad_acpi fan_control=1\noptions thinkpad_acpi experimental=1\n",
+        )
+        .unwrap();
+        assert!(!option_kept(&dir), "commented out, or another option");
+        fs::write(conf.join("thinkfan.conf"), "options thinkpad_acpi experimental=1 fan_control=1\n").unwrap();
+        assert!(option_kept(&dir));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn run_without_control_is_not_a_failure() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/fixtures/t14-gen2i");
+        assert_eq!(run(&root, curve("quiet").unwrap()), Ok(()), "fan_control is N there");
     }
 
     #[test]

@@ -27,7 +27,7 @@ puts them in one small window. Changes apply straight away and come back after a
 - **Kept after restart.** Only what you changed is saved, and it is applied again at startup and after sleep.
 - **Gets along with TLP.** If TLP sets battery limits, Redpoint says so, and can have TLP follow its limits
   with a small file of its own. It never edits `tlp.conf` or turns TLP off.
-- **Yours to change.** Dark, black or light, seven accent colors, text size, animation speed, and more. Every
+- **Yours to change.** Dark, black or light, seven accent colors, size, animation speed, and more. Every
   setting can be searched for, and each one you change has its own reset button.
 - **Light.** Drawn on the CPU and idle when nothing moves: about 16 MB of memory.
 

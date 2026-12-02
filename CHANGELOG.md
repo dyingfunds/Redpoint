@@ -2,6 +2,20 @@
 
 What changed in each version of Redpoint, newest first.
 
+## [0.1.1] - 2026-12-02
+
+### Changed
+
+- The window is smaller on X11. It now draws at the same size as other apps, as Quill does, instead of
+  growing with the screen's DPI setting.
+- "Text size" is now "Size", from 60% to 200%, and changes text, controls and spacing together.
+
+### Fixed
+
+- After turning fan control off, a fan curve could still be chosen until the next restart, and then its service
+  failed over and over. Redpoint now says fan control is ending, offers no new curve, and the service stops
+  quietly when the driver does not allow fan control.
+
 ## [0.1.0] - 2026-12-02
 
 The first version.

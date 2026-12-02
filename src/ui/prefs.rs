@@ -58,9 +58,9 @@ pub const DEFS: [Def; 10] = [
     Def {
         id: P::TextSize,
         key: "text_size",
-        label: "Text size",
-        help: "Everything in the window grows with it.",
-        kind: Kind::Slider(80, 150, 10, "%"),
+        label: "Size",
+        help: "How big everything in the window is: text, controls and spacing.",
+        kind: Kind::Slider(60, 200, 10, "%"),
         default: 100,
     },
     Def {
@@ -339,7 +339,7 @@ mod tests {
     fn bad_lines_are_ignored() {
         let p = Prefs::parse("theme = purple\nnonsense\ntext_size = 9000\nanimations = maybe\n# theme = light");
         assert_eq!(p.get(P::Theme), 0);
-        assert_eq!(p.get(P::TextSize), 150, "clamped to the slider's range");
+        assert_eq!(p.get(P::TextSize), 200, "clamped to the slider's range");
         assert!(p.on(P::Animations));
     }
 

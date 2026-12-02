@@ -221,7 +221,9 @@ fn run(root: &Path, args: &[String]) -> Result<(), String> {
             let curve = Saved::load(root).fan_curve.and_then(fan::curve);
             return match curve {
                 Some(c) => fan::run(root, c),
-                None => fan::auto(root),
+                // With no curve, or no fan control, the firmware already has the fan.
+                None if fan::control_enabled(root) => fan::auto(root),
+                None => Ok(()),
             };
         }
         _ => {}
@@ -601,6 +603,8 @@ fn check(root: &Path, cmd: &Cmd) -> Result<(), String> {
         Cmd::FanCurve(Some(_)) => {
             if !fan::control_enabled(root) {
                 Err("Fan control is not allowed yet. Allow it in Redpoint, then restart.".into())
+            } else if !fan::option_kept(root) {
+                Err("Fan control ends at the next restart, so a curve would stop working. Allow it again first.".into())
             } else if fan::cpu_temps(root).is_empty() {
                 Err("No CPU temperature can be read, so a fan curve would be unsafe.".into())
             } else {
@@ -1145,7 +1149,10 @@ mod tests {
     #[test]
     fn fan_curve_is_saved_not_applied() {
         let m = Machine::new("two-batteries");
-        // fan_control is Y in this fake machine.
+        // fan_control is Y in this fake machine. Without the option kept for the next restart, no curve.
+        fs::create_dir_all(m.0.join("etc/modprobe.d")).unwrap();
+        assert!(m.run("fan curve quiet").unwrap_err().contains("next restart"));
+        m.run("fan allow").unwrap();
         m.run("fan curve quiet").unwrap();
         assert!(m.read(SAVED).contains("[fan]\ncurve = \"quiet\""));
         let fan = m.read(fan::PROC_FAN);

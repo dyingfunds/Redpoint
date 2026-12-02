@@ -15,11 +15,11 @@ use std::num::NonZeroU32;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 use winit::application::ApplicationHandler;
-use winit::dpi::{LogicalSize, PhysicalPosition};
+use winit::dpi::{LogicalSize, PhysicalPosition, PhysicalSize, Size};
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy};
 use winit::keyboard::{Key, ModifiersState, NamedKey};
-use winit::platform::wayland::WindowAttributesExtWayland;
+use winit::platform::wayland::{ActiveEventLoopExtWayland, WindowAttributesExtWayland};
 use winit::platform::x11::WindowAttributesExtX11;
 use winit::window::{CursorIcon, Icon, Window, WindowId};
 
@@ -67,6 +67,9 @@ pub struct App {
     pending: Option<(Rid, Ctl)>,
     can: Can,
     kept: rows::Kept,
+    /// On Wayland the screen's scale is used. On X11 it is always 1, as in Quill: X11's DPI setting made the
+    /// window much bigger than the rest of the desktop's apps.
+    wayland: bool,
     update: update::Status,
     /// Minimized or covered: no readings, no frames.
     hidden: bool,
@@ -84,6 +87,7 @@ pub fn run(root: Root) -> Result<(), String> {
     let mut anims = Anims::new(now);
     anims.tau = prefs.tau();
     let mut app = App {
+        wayland: false,
         update: if prefs.on(super::prefs::P::Updates) { update::Status::NotYet } else { update::Status::Off },
         kept,
         proxy: event_loop.create_proxy(),
@@ -231,7 +235,7 @@ impl App {
                 prefs: &self.prefs,
                 font: &mut self.font,
                 anims: &mut self.anims,
-                dpi: s.window.scale_factor() as f32,
+                dpi: if self.wayland { s.window.scale_factor() as f32 } else { 1.0 },
                 now,
             };
             self.view.draw(&mut canvas, &mut cx);
@@ -306,10 +310,21 @@ impl ApplicationHandler<Done> for App {
         if self.shown.is_some() {
             return;
         }
+        self.wayland = el.is_wayland();
+        // The window opens at a size to match its contents. On Wayland the compositor scales logical sizes; on
+        // X11 Redpoint draws at 1x, so the size is in real pixels.
+        let k = self.prefs.scale() as f64;
+        let px = |w: f64, h: f64| -> Size {
+            if self.wayland {
+                LogicalSize::new(w * k, h * k).into()
+            } else {
+                PhysicalSize::new((w * k).round() as u32, (h * k).round() as u32).into()
+            }
+        };
         let attrs = Window::default_attributes()
             .with_title("Redpoint")
-            .with_inner_size(LogicalSize::new(820.0, 640.0))
-            .with_min_inner_size(LogicalSize::new(480.0, 380.0))
+            .with_inner_size(px(820.0, 640.0))
+            .with_min_inner_size(px(480.0, 380.0))
             .with_window_icon(Icon::from_rgba(super::logo::rgba(64), 64, 64).ok());
         // The name the desktop groups windows and finds the icon by, on either display system.
         let attrs = WindowAttributesExtX11::with_name(attrs, "redpoint", "redpoint");

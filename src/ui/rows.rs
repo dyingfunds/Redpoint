@@ -403,17 +403,25 @@ pub fn build(m: &Machine, s: &Services, prefs: &Prefs, can: Can, kept: &Kept) ->
             Ctl::Value(speed, f.rpm.map(|r| (r as f32 / 6000.0).min(1.0))),
         ));
 
-        let allowed = f.control_enabled || kept.fan_option;
-        let help = match (f.control_enabled, kept.fan_option) {
-            (true, true) => {
-                "The ThinkPad driver lets Redpoint set the fan. Turning this off takes effect after a restart."
-            }
-            (true, false) => "The ThinkPad driver already allows fan control (set outside Redpoint).",
-            (false, true) => "Restart the laptop to finish: the driver picks up fan_control=1 when it starts.",
-            (false, false) => {
-                "Off, as normal. Turning it on adds the driver option fan_control=1, which needs one restart."
+        // Four states: off; allowed by Redpoint (or elsewhere); waiting for a restart to start; or turned off but
+        // still working until the next restart.
+        let ending = f.control_enabled && !kept.fan_option_kept;
+        let allowed = (f.control_enabled && !ending) || kept.fan_option;
+        let help = if ending {
+            "Fan control ends at the next restart, when the driver starts without fan_control=1. Turn it on again to keep it."
+        } else {
+            match (f.control_enabled, kept.fan_option) {
+                (true, true) => {
+                    "The ThinkPad driver lets Redpoint set the fan. Turning this off takes effect after a restart."
+                }
+                (true, false) => "The ThinkPad driver already allows fan control (set outside Redpoint).",
+                (false, true) => "Restart the laptop to finish: the driver picks up fan_control=1 when it starts.",
+                (false, false) => {
+                    "Off, as normal. Turning it on adds the driver option fan_control=1, which needs one restart."
+                }
             }
         };
+        let outside = f.control_enabled && kept.fan_option_kept && !kept.fan_option;
         let mut row = Row::new(
             Rid::FanControl,
             Section::Fan,
@@ -421,10 +429,7 @@ pub fn build(m: &Machine, s: &Services, prefs: &Prefs, can: Can, kept: &Kept) ->
             help,
             Ctl::Choice(vec!["Off".into(), "On".into()], allowed as usize),
         )
-        .unlock_if(
-            can.helper && (kept.fan_option || !f.control_enabled),
-            if can.helper { "It was turned on outside Redpoint." } else { NO_HELPER },
-        );
+        .unlock_if(can.helper && !outside, if can.helper { "It was turned on outside Redpoint." } else { NO_HELPER });
         row.values = vec!["disallow".into(), "allow".into()];
         rows.push(row);
 
@@ -444,7 +449,10 @@ pub fn build(m: &Machine, s: &Services, prefs: &Prefs, can: Can, kept: &Kept) ->
             } else {
                 "Allow fan control first."
             })
+        } else if ending && on == 0 {
+            Some("Fan control ends at the next restart. Turn it on again to use a curve.")
         } else {
+            // While ending, a running curve can still be switched back to Firmware; the helper refuses the rest.
             None
         };
         let mut row = Row::new(
@@ -771,12 +779,24 @@ mod tests {
         let (allow, curve) = fan(&Kept::default());
         assert!(allow.editable() && allow.ctl == Ctl::Choice(vec!["Off".into(), "On".into()], 0));
         assert_eq!(curve.lock.as_deref(), Some("Allow fan control first."));
-        let (allow, curve) = fan(&Kept { fan_option: true, ..Kept::default() });
+        let (allow, curve) = fan(&Kept { fan_option: true, fan_option_kept: true, ..Kept::default() });
         assert!(allow.help.starts_with("Restart"));
         assert!(curve.lock.unwrap().contains("Restart"));
-        let r = rows("two-batteries", &[]);
-        let curve = r.iter().find(|r| r.id == Rid::FanCurve).unwrap();
-        assert!(curve.editable(), "fan_control is already Y there");
+        // fan_control is Y in two-batteries, but nothing keeps it for the next restart: fan control is ending.
+        let root = Root::new(format!("{}/tests/fixtures/two-batteries", env!("CARGO_MANIFEST_DIR")));
+        let m2 = Machine::read(&root);
+        let build2 = |kept: &Kept| build(&m2, &Services::default(), &Prefs::default(), Can { helper: true }, kept);
+        let r = build2(&Kept::default());
+        let get = |r: &[Row], id| r.iter().find(|r| r.id == id).unwrap().clone();
+        assert!(get(&r, Rid::FanControl).help.starts_with("Fan control ends"));
+        assert_eq!(get(&r, Rid::FanControl).ctl, Ctl::Choice(vec!["Off".into(), "On".into()], 0));
+        assert!(!get(&r, Rid::FanCurve).editable(), "no new curve while it is ending");
+        let r = build2(&Kept { fan_curve: Some("cool".into()), ..Kept::default() });
+        assert!(get(&r, Rid::FanCurve).editable(), "a running curve can still be turned off");
+        let r = build2(&Kept { fan_option: true, fan_option_kept: true, ..Kept::default() });
+        assert!(get(&r, Rid::FanCurve).editable() && get(&r, Rid::FanControl).editable());
+        let r = build2(&Kept { fan_option_kept: true, ..Kept::default() });
+        assert_eq!(get(&r, Rid::FanControl).lock.as_deref(), Some("It was turned on outside Redpoint."));
     }
 
     #[test]
