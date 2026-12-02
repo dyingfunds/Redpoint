@@ -1,0 +1,17 @@
+# Runs Redpoint's fan curve. The helper enables it when a curve is chosen and disables it when the curve is
+# turned off. The driver's 10 s watchdog hands the fan back to the firmware if this stops without warning, and
+# stopping it normally hands the fan back straight away.
+[Unit]
+Description=Redpoint fan curve
+ConditionPathExists=/etc/redpoint/settings.toml
+After=redpoint-apply.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/libexec/redpoint-helper fan run
+ExecStopPost=/usr/local/libexec/redpoint-helper fan auto
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

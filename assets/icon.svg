@@ -1,0 +1,11 @@
+<svg width="512" height="512" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+  <title>Redpoint</title>
+  <!-- Four keys and the red TrackPoint nub between them. src/ui/logo.rs draws the same shapes. -->
+  <rect width="64" height="64" rx="15" fill="#101010"/>
+  <rect x="8" y="8" width="21" height="21" rx="4.5" fill="#2c2c2c"/>
+  <rect x="35" y="8" width="21" height="21" rx="4.5" fill="#2c2c2c"/>
+  <rect x="8" y="35" width="21" height="21" rx="4.5" fill="#2c2c2c"/>
+  <rect x="35" y="35" width="21" height="21" rx="4.5" fill="#2c2c2c"/>
+  <circle cx="32" cy="32" r="7.5" fill="#101010"/>
+  <circle cx="32" cy="32" r="5.5" fill="#e1251b"/>
+</svg>

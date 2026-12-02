@@ -1,0 +1,11 @@
+[package]
+name = "redpoint-helper"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89"
+description = "The small root helper that applies Redpoint's settings"
+license = "MIT"
+publish = false
+
+# No dependencies on purpose: this runs as root, so all of it should be readable in one sitting.
+[dependencies]

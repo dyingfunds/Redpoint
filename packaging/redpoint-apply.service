@@ -1,0 +1,15 @@
+# Applies the settings saved in /etc/redpoint/settings.toml at startup and again after every sleep, since
+# some ThinkPads forget battery limits and other settings then. Only settings changed in Redpoint are applied.
+[Unit]
+Description=Apply Redpoint's ThinkPad settings
+ConditionPathExists=/etc/redpoint/settings.toml
+# After the services that set the same things at boot, so Redpoint's choices are the last word.
+After=tlp.service power-profiles-daemon.service suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/redpoint-helper apply
+
+[Install]
+# Being wanted by the sleep targets and ordered after them makes it run each time the laptop wakes.
+WantedBy=multi-user.target suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target

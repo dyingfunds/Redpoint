@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Redpoint
+GenericName=ThinkPad Settings
+Comment=Battery limits, power, TrackPoint, fan and lights for ThinkPads
+Exec=redpoint
+Icon=redpoint
+Terminal=false
+Categories=Settings;HardwareSettings;System;
+Keywords=thinkpad;battery;charge;threshold;trackpoint;fan;power;profile;backlight;
+StartupWMClass=redpoint
